@@ -23,13 +23,22 @@ import org.dsi.ifc.carsuspensioncontrolext.*;
  *   late MS            the car answers after MS (300 at the start). In the car the menu's choice only changes with that
  *                      answer; the first bench changed it at once and so missed a mistake (seen in the car)
  *   cluster on|off     the cluster is awake / asleep       wait MS   time goes by
+ *   refuse             Audi's code does not let our header row in between
+ *   header             start the letter        nav TEXT | phone TEXT   Audi writes that cell of the header row
+ *   car                Audi's setDSI as in the car, and a second key gets connected: the letter starts by itself
+ *   noqueue | queue    the menus' queue gives an error / works again       lose MS   busy, and what came in that queue is lost
+ *   rounds N           N rounds of the header row, one second apart, without waiting: "ROUNDS grown KB, queue length"
+ *   fail               the next text for the cluster gives an error
+ *   callstate N        Audi hears from the phone: 1 none, 2 dialling, 3 active, ... Sent on only if the cluster has shown the phone page
+ *   rgstate N          the same for a route: above 1 = being calculated or active (only Audi's own record of it)
  *   busy MS            time goes by, but the thread of the menus is busy: "WAITING n" events in its queue
- * Answers: "DASH ..." what the cluster was sent, "KEY ..." what radio, media and navigation got, "CAR ..." what the car was asked, "MODE n" the menu's choice.
+ * Answers: "HEAD ..." a cell of the header row, "DASH ..." what the cluster was sent, "KEY ..." what radio, media and navigation got, "CAR ..." what the car was asked, "MODE n" the menu's choice.
  */
 public final class StarBench {
     static PrintStream out;
     static CharismaProcessor drive;
-    static boolean dead, silent;
+    static boolean dead, silent, refuse, broken, fail;
+    static java.util.ArrayList waiting;
     static long late = 300;
     static java.util.ArrayList<long[]> answers = new java.util.ArrayList<long[]>();   // when, mode
     static EventQueue events;
@@ -37,6 +46,7 @@ public final class StarBench {
 
     /** Everything that is due now: the car's answers, the menu thread's events, messages to the cluster. */
     static void work() {
+        if (broken) return;
         while (!answers.isEmpty() && answers.get(0)[0] <= System.currentTimeMillis())
             drive.updateCharismaActiveProfile((int) answers.remove(0)[1], 1);
         while (events.getQueueLength() > 0) events.getNextEvent().dispatch();
@@ -50,6 +60,10 @@ public final class StarBench {
     }
     static Object zero(Class<?> t) {
         return t == boolean.class ? (Object) false : t == int.class ? (Object) 0 : t == long.class ? (Object) 0L : t == short.class ? (Object) (short) 0 : null;
+    }
+    static long used() {
+        for (int i = 0; i < 3; i++) System.gc();
+        return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
     }
     static Object quiet(Class<?> type) {
         return Proxy.newProxyInstance(StarBench.class.getClassLoader(), new Class<?>[]{type}, new InvocationHandler() {
@@ -107,8 +121,12 @@ public final class StarBench {
         CombiDSIConnector.getInstance().setDSI((DSIDataDisplayDDP2) Proxy.newProxyInstance(StarBench.class.getClassLoader(),
                 new Class<?>[]{DSIDataDisplayDDP2.class}, new InvocationHandler() {
             public Object invoke(Object p, Method m, Object[] a) throws Throwable {
+                if (m.getName().equals("setText") && fail) {
+                    fail = false;
+                    throw new org.dsi.ifc.base.DSINonFatalException("bench");
+                }
                 if (m.getName().equals("setText"))
-                    out.println("DASH text " + a[0] + " " + a[1] + " " + a[2]);
+                    out.println(((Short) a[0]).intValue() == 4 ? "HEAD " + a[1] + " " + a[2] : "DASH text " + a[0] + " " + a[1] + " " + a[2]);
                 if (m.getName().equals("setFrameStatus"))
                     for (CFrameRequest f : ((CDisplayRequest) a[0]).getFrameRequest()) out.println("DASH frame " + f.frameID + " " + f.request);
                 return m.getName().equals("getName") ? "bench" : zero(m.getReturnType());
@@ -151,9 +169,49 @@ public final class StarBench {
                 else CombiDriver.getInstance().powerStateChangedToOff();
             } else if (w[0].equals("silent")) silent = w[1].equals("on");
             else if (w[0].equals("late")) late = Integer.parseInt(w[1]);
+            else if (w[0].equals("refuse")) refuse = true;
+            else if (w[0].equals("header")) {
+                // off the car Audi's setDSI refuses a second display; as in the car it takes one
+                if (!refuse) System.setProperty("os.name", "QNX");
+                field(stardrive.HeaderRow.class, "running").set(null, null);      // the one that the key class started is not due yet
+                stardrive.HeaderRow.start(1000);
+            }
+            else if (w[0].equals("nav") || w[0].equals("phone"))
+                CombiDSIConnector.getInstance().updateText((short) 4, (short) (w[0].equals("nav") ? 2 : 1), w[1], (short) 0, true);
+            else if (w[0].equals("car")) {
+                System.setProperty("os.name", "QNX");
+                new VirtualButtonMultiModelImpl(16, 58).addModel((ButtonModelGUI) quiet(ButtonModelGUI.class));
+            } else if (w[0].equals("noqueue")) {
+                waiting = (java.util.ArrayList) field(EventQueue.class, "queue").get(events);
+                field(EventQueue.class, "queue").set(events, null);
+                broken = true;
+            } else if (w[0].equals("queue")) {
+                field(EventQueue.class, "queue").set(events, waiting);
+                broken = false;
+            } else if (w[0].equals("lose")) {
+                Thread.sleep(Integer.parseInt(w[1]));
+                ((java.util.ArrayList) field(EventQueue.class, "queue").get(events)).clear();
+            }
+            else if (w[0].equals("rounds")) {
+                Object row = field(stardrive.HeaderRow.class, "running").get(null);
+                Method round = stardrive.HeaderRow.class.getDeclaredMethod("round", long.class);
+                round.setAccessible(true);
+                long now = System.currentTimeMillis(), before = 0;
+                int n = Integer.parseInt(w[1]);
+                for (int i = 0; i < n; i++) {
+                    if (i == n / 10) before = used();             // everything is loaded by then
+                    round.invoke(row, now += 1000);
+                }
+                out.println("ROUNDS " + (used() - before) / 1024 + " " + (events.getQueueLength() + queue.getSize()));
+            }
+            else if (w[0].equals("fail")) fail = true;
+            else if (w[0].equals("callstate"))
+                de.audi.tghu.combi.ddp2.fw.CombiAppConnector.getInstance().updateCallStatus(Integer.parseInt(w[1]), 1, null);
+            else if (w[0].equals("rgstate"))
+                new de.audi.tghu.combi.ddp2.commandpool.CommandTypeApplicationStatusUpdate().setRGState(Short.parseShort(w[1]));
             else if (w[0].equals("busy")) {
                 Thread.sleep(Integer.parseInt(w[1]));
-                out.println("WAITING " + events.getQueueLength());
+                if (!broken) out.println("WAITING " + events.getQueueLength());
             }
             else if (w[0].equals("wait"))
                 for (long end = System.currentTimeMillis() + Integer.parseInt(w[1]); System.currentTimeMillis() < end; Thread.sleep(10)) work();

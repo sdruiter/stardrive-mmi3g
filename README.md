@@ -2,7 +2,7 @@
 
 **Turns the `*` key on the steering wheel into an Audi Drive Select button, on MMI 3G+.**
 
-Each press moves one step: individual, comfort, dynamic, and round again. The name shows briefly in the cluster. One second after the last press
+Each press moves one step: individual, comfort, dynamic, and round again, or [your own choice of modes](#options). The name shows briefly in the cluster. One second after the last press
 the car gets a single request, so you can skip a mode without driving through it. All other keys keep working as before.
 
 | Firmware | Status |
@@ -23,8 +23,23 @@ You need Python 3, a JDK 8 (newer ones cannot make classes this old), and `lsd.j
 export JAVA8_HOME=/path/to/jdk8
 python3 build.py /path/to/lsd.jxe       # build/star.jar
 python3 patch_lsd.py /path/to/lsd.sh    # build/lsd.sh
-python3 -m unittest discover tests      # about 90 seconds
+python3 tests/run.py                    # about a minute
 ```
+
+## Options
+| Option | What it does | Tried in a car (P0612) |
+|---|---|---|
+| none | round: individual, comfort, dynamic | yes, this code |
+| `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | no, computer only |
+| `--letter` | also keeps the mode in the cluster's header row, as one letter | yes, the same code |
+
+For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,efficiency /path/to/lsd.jxe`
+
+**`--modes`**: a mode your car does not have is skipped. From a mode that is not in your round, the first press gives the first one of your list.
+
+**`--letter`**: `E` efficiency, `C` comfort, `A` auto, `D` dynamic, `I` individual. It takes the place of the phone icon; during a call the icon comes back.
+It follows the car, so it is also right after a change in the menu. It starts about 20 seconds after the menus. This part goes deeper than the key:
+it stands between Audi's menus and the cluster and looks once per second. Three letters became `...` on the one cluster we know, and other clusters may differ.
 
 Both programs only accept files with a known checksum. An `lsd.sh` that another project already changed is refused.
 The tests run Audi's own key and Drive Select code from your `lsd.jxe` with a simulated car behind it.
@@ -48,7 +63,7 @@ choice in that menu. Audi's code then asks the car, or refuses.
 - Keys that work on every screen pass through one small class, `VirtualButtonMultiModelImpl`. Our version sits in front of Audi's on the
   `-Xbootclasspath` line and passes on every key, except key code 50 (`KEY_JOKER1`, the `*` key). `lsd.jxe` is not changed.
 - If the MMI says that the mode may not change now, nothing happens. No answer from the car within 3 seconds gives "Not changed".
-- Want other modes, or another order? Change `ITEM`, `AVAILABLE` and `NAME` in [the class](src/de/audi/tghu/fwhmi/VirtualButtonMultiModelImpl.java).
+- With `--letter`, the classes in [src/stardrive](src/stardrive) are in the jar too. Without it they are not.
 - The `*` key can no longer be used for what you had set it to in the MMI.
 
 ## Help

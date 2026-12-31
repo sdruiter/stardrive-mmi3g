@@ -13,13 +13,13 @@ Most useful: reports from a car, and other firmware versions.
    |---|---|
    | `MODE` | the current choice: 2 efficiency, 3 comfort, 4 auto, 5 dynamic, 6 race, 7 individual |
    | `ALLOWED` | 0 = the mode may change now |
-   | `COMFORT`, `DYNAMIC`, `INDIVIDUAL` | 0 = the car has this mode and it may be chosen |
+   | `COMFORT`, `DYNAMIC`, `INDIVIDUAL`, `AUTO`, `EFFICIENCY` | 0 = the car has this mode and it may be chosen |
 3. Check that Audi's `VirtualButtonMultiModelImpl` does the same as in the known versions. Ours replaces it.
 4. Add the version to `trains.json`, with the answers of `cksum` for both original files.
 5. All tests must pass. Say in `tested` whether it ran in a car. "On a computer only" is fine, as long as it says so.
 
 ## Changes to the code
-- The MMI's Java is old: `-source 1.3 -target 1.2`. No generics, no newer library classes, one class file.
+- The MMI's Java is old: `-source 1.3 -target 1.2`. No generics and no newer library classes.
 - Never let an error out of the key code: it would stop the menus. Touch models only on the thread of the menus (`EventQueue.invokeLater`).
 - Shell code runs in an old ksh with few tools: no `sed`, `awk`, `head` or arrays.
 - Add a test for what you change.

@@ -29,11 +29,11 @@ public class VirtualButtonMultiModelImpl implements KeyListener, VirtualButtonMu
     private static final int FREE = 0;
     private static final long WAIT = 1000, TOO_LATE = 3000;   // ms after the last press; later than that: do nothing
     private static final long ANSWER = 3000;      // ms that the car gets to answer
-    // The round: individual, comfort, dynamic. From any other mode the first press gives individual.
-    // The numbers: 2 efficiency, 3 comfort, 4 auto, 5 dynamic, 6 race, 7 individual. AVAILABLE goes with ITEM.
-    private static final int[] ITEM = {7, 3, 5};
-    private static final int[] AVAILABLE = {@INDIVIDUAL@, @COMFORT@, @DYNAMIC@};
-    private static final String[] NAME = {"Individual", "Comfort", "Dynamic"};
+    // The round, filled in by build.py (--modes). From a mode that is not in it the first press gives the first one.
+    // ITEM is the choice in the menu, AVAILABLE is 0 when the car has that mode and it may be chosen now.
+    private static final int[] ITEM = {@ITEMS@};
+    private static final int[] AVAILABLE = {@MODELS@};
+    private static final String[] NAME = {@NAMES@};
     private static final String TITLE = "Audi Drive Select", REFUSED = "Not changed";
 
     protected HMIModelGUI model;
@@ -49,7 +49,7 @@ public class VirtualButtonMultiModelImpl implements KeyListener, VirtualButtonMu
 
     public int getModelID() { return id; }
     public void setModel(HMIModelGUI m) { model = (ButtonModelGUI) m; }
-    public void addModel(ButtonModelGUI m) { models.add(m); }
+    public void addModel(ButtonModelGUI m) { models.add(m); /*LETTER*/ }
     public void disconnecting() { }
     public void connected(Screen screen, boolean b) { }
     public void setStatus(int status) { }

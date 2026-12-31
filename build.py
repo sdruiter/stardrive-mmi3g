@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Make star.jar from your own copy of the MMI's menu software.
 
-    python3 build.py lsd.jxe       -> build/star.jar
+    python3 build.py lsd.jxe             -> build/star.jar, the * key
+    python3 build.py --letter lsd.jxe    -> the same, and the mode as a letter in the cluster
+    python3 build.py --modes comfort,auto,dynamic lsd.jxe
+                                         -> your own round, in your own order. Normally individual,comfort,dynamic;
+                                            auto and efficiency can be added
 
 The firmware is recognised by the checksum of lsd.jxe; the numbers per firmware are in trains.json.
 Needs Python 3 and a JDK 8 (newer ones cannot make classes this old): set JAVA8_HOME, or have it in /usr/lib/jvm.
 Everything in build/ except star.jar is made from Audi's software: never publish it.
 """
+import argparse
 import json
 import os
 import re
@@ -23,6 +28,11 @@ from checksum import cksum  # noqa: E402
 OUT = ROOT / "build"
 CLASSES, JAR, TRAIN = OUT / "audi_classes.jar", OUT / "star.jar", OUT / "train.txt"
 KEY = "de/audi/tghu/fwhmi/VirtualButtonMultiModelImpl"
+# The key class starts the letter when Audi connects the keys. The key works without it.
+START_LETTER = "try { stardrive.HeaderRow.start(); } catch (Throwable ignored) { }"
+# the choice in the Drive Select menu, the same in every known firmware
+MODES = {"individual": 7, "comfort": 3, "dynamic": 5, "auto": 4, "efficiency": 2}
+USUAL = ["individual", "comfort", "dynamic"]
 TRAINS = json.loads((ROOT / "trains.json").read_text())
 
 
@@ -35,15 +45,29 @@ def java() -> tuple:
     sys.exit("no JDK 8 found: install one and set JAVA8_HOME")
 
 
+def chosen(text: str) -> list:
+    modes = [word.strip().lower() for word in text.split(",")]
+    if len(modes) < 2 or len(set(modes)) != len(modes) or set(modes) - set(MODES):
+        raise argparse.ArgumentTypeError(f"give two or more different modes out of: {', '.join(MODES)}")
+    return modes
+
+
+def with_round(train: dict, modes: list) -> dict:
+    """The numbers of a train, with the round for the key class."""
+    return {**train, "ITEMS": ", ".join(str(MODES[m]) for m in modes), "MODELS": ", ".join(str(train[m.upper()]) for m in modes),
+            "NAMES": ", ".join(f'"{m.capitalize()}"' for m in modes)}
+
+
 def ready() -> bool:
     return JAR.exists() and CLASSES.exists() and (OUT / "bench/StarBench.class").exists()
 
 
-def compile_(name: str, sources: list, numbers: dict, path: list, *options) -> None:
+def compile_(name: str, sources: list, numbers: dict, path: list, *options, letter: bool = False) -> None:
     copies, target = [OUT / "source" / source.name for source in sources], OUT / name
     copies[0].parent.mkdir(parents=True, exist_ok=True)
     for source, copy in zip(sources, copies):
-        copy.write_text(re.sub(r"@([A-Z]+)@", lambda m: str(numbers[m[1]]), source.read_text()))
+        text = re.sub(r"@([A-Z]+)@", lambda m: str(numbers[m[1]]), source.read_text())
+        copy.write_text(text.replace("/*LETTER*/", START_LETTER) if letter else text)
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir()
     program, tools = java()
@@ -53,7 +77,7 @@ def compile_(name: str, sources: list, numbers: dict, path: list, *options) -> N
         sys.exit(done.stdout + done.stderr)
 
 
-def main(jxe: Path) -> None:
+def main(jxe: Path, letter: bool, modes: list) -> None:
     java()
     known = cksum(jxe.read_bytes())
     train = next((name for name, t in TRAINS.items() if t["lsd.jxe"] == known), None)
@@ -63,22 +87,28 @@ def main(jxe: Path) -> None:
     OUT.mkdir(exist_ok=True)
     JAR.unlink(missing_ok=True)
     subprocess.run([sys.executable, ROOT / "tools/j9_to_class.py", jxe, CLASSES], check=True)
-    # the oldest format, as the MMI's Java needs
-    compile_("key", [ROOT / f"src/{KEY}.java"], TRAINS[train], [CLASSES], "-source", "1.3", "-target", "1.2")
-    compile_("bench", [ROOT / "bench/StarBench.java", ROOT / "bench/standins/SystemOutLogChannel.java"], TRAINS[train], [OUT / "key", CLASSES], "-XDignore.symbol.file")
-    made = [str(p.relative_to(OUT / "key")) for p in (OUT / "key").rglob("*.class")]
-    if made != [KEY + ".class"]:
-        sys.exit(f"unexpected classes: {made}")
+    # what goes to the MMI in the oldest format, as its Java needs. "yours" goes in the jar; the others are for the tests
+    numbers, old = TRAINS[train], ("-source", "1.3", "-target", "1.2")
+    key = [ROOT / f"src/{KEY}.java"]
+    compile_("letter", sorted(ROOT.glob("src/stardrive/*.java")), numbers, [CLASSES], *old)
+    for name, its_round, its_letter in (("key", USUAL, False), ("key_letter", USUAL, True), ("key_all", list(MODES), False), ("yours", modes, letter)):
+        compile_(name, key, with_round(numbers, its_round), [OUT / "letter", CLASSES], *old, letter=its_letter)
+    compile_("bench", [ROOT / "bench/StarBench.java", ROOT / "bench/standins/SystemOutLogChannel.java"], numbers,
+             [OUT / "key", OUT / "letter", CLASSES], "-XDignore.symbol.file")
+    folders = [OUT / "yours", *([OUT / "letter"] if letter else [])]
+    made = {p.relative_to(folder).as_posix(): p for folder in folders for p in sorted(folder.rglob("*.class"))}
+    if [name for name in made if name != KEY + ".class" and not name.startswith("stardrive/")]:
+        sys.exit(f"unexpected classes: {list(made)}")
     with zipfile.ZipFile(JAR, "w", zipfile.ZIP_DEFLATED) as jar:
-        info = zipfile.ZipInfo(KEY + ".class", (2010, 1, 1, 0, 0, 0))  # the same jar every time
-        jar.writestr(info, (OUT / "key" / f"{KEY}.class").read_bytes())
+        for name, path in made.items():
+            jar.writestr(zipfile.ZipInfo(name, (2010, 1, 1, 0, 0, 0)), path.read_bytes())  # the same jar every time
     TRAIN.write_text(train + "\n")
-    print(f"made {JAR} ({cksum(JAR.read_bytes())})\nnow run: python3 -m unittest discover tests")
+    print(f"made {JAR}: {', '.join(modes)}; {'with' if letter else 'without'} the letter ({cksum(JAR.read_bytes())})\nnow run: python3 tests/run.py")
 
 
-def star(commands: list, ours: bool = True) -> list:
+def star(commands: list, ours: bool = True, letter: bool = False, key: str = "key") -> list:
     """The test bench: Audi's own key and Drive Select code. Returns the answers to each command."""
-    path = [*([OUT / "key"] if ours else []), OUT / "bench", CLASSES]
+    path = [*([OUT / ("key_letter" if letter else key)] if ours else []), *([OUT / "letter"] if letter else []), OUT / "bench", CLASSES]
     done = subprocess.run([java()[0], "-Xint", "-noverify", "-cp", os.pathsep.join(map(str, path)), "StarBench"],
                           input="\n".join(commands) + "\n", capture_output=True, text=True, timeout=60)
     if done.returncode:
@@ -87,6 +117,9 @@ def star(commands: list, ours: bool = True) -> list:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    main(Path(sys.argv[1]))
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("--letter", action="store_true", help="also show the mode as a letter in the cluster")
+    ask.add_argument("--modes", type=chosen, default=USUAL, metavar="A,B,...", help=f"out of: {', '.join(MODES)}")
+    ask.add_argument("jxe", type=Path, metavar="lsd.jxe")
+    given = ask.parse_args()
+    main(given.jxe, given.letter, given.modes)
