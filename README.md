@@ -32,10 +32,14 @@ python3 tests/run.py                    # about a minute
 | none | round: individual, comfort, dynamic | yes, this code |
 | `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | efficiency: yes (K0942_4). `auto`: computer only |
 | `--letter` | also keeps the mode in the cluster's header row, as one letter | yes, the same code |
+| `--letter --no-key` | only the letter: the `*` key keeps doing what you had set it to | computer only |
 
 For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,efficiency /path/to/lsd.jxe`
 
 **`--modes`**: a mode your car does not have is skipped. From a mode that is not in your round, the first press gives the first one of your list.
+
+**`--no-key`**: for a car that already has its own Drive Select button, for example on another steering wheel. The letter shows what the MMI knows,
+so it follows such a button if the car tells the MMI about the change. We expect that, but nobody has tried it with such a button yet. Not together with `--modes`.
 
 **`--letter`**: `E` efficiency, `C` comfort, `A` auto, `D` dynamic, `I` individual. It takes the place of the phone icon; during a call the icon comes back.
 It follows the car, so it is also right after a change in the menu. It starts about 20 seconds after the menus. This part goes deeper than the key:
@@ -66,7 +70,7 @@ choice in that menu. Audi's code then asks the car, or refuses.
   `-Xbootclasspath` line and passes on every key, except key code 50 (`KEY_JOKER1`, the `*` key). `lsd.jxe` is not changed.
 - If the MMI says that the mode may not change now, nothing happens. No answer from the car within 3 seconds gives "Not changed".
 - With `--letter`, the classes in [src/stardrive](src/stardrive) are in the jar too. Without it they are not.
-- The `*` key can no longer be used for what you had set it to in the MMI.
+- The `*` key can no longer be used for what you had set it to in the MMI, unless you build with `--no-key`.
 
 ## Sister project
 [Sonderlack](https://github.com/sdruiter/sonderlack-mmi3g) puts your own car, in colour, in Drive Select and the CAR menu. The two are made to be on the MMI together, in any order.

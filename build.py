@@ -6,6 +6,8 @@
     python3 build.py --modes comfort,auto,dynamic lsd.jxe
                                          -> your own round, in your own order. Normally individual,comfort,dynamic;
                                             auto and efficiency can be added
+    python3 build.py --letter --no-key lsd.jxe
+                                         -> only the letter; the * key does what Audi made it do
 
 The firmware is recognised by the checksum of lsd.jxe; the numbers per firmware are in trains.json.
 Needs Python 3 and a JDK 8 (newer ones cannot make classes this old): set JAVA8_HOME, or have it in /usr/lib/jvm.
@@ -33,6 +35,7 @@ START_LETTER = "try { stardrive.HeaderRow.start(); } catch (Throwable ignored) {
 # the choice in the Drive Select menu, the same in every known firmware
 MODES = {"individual": 7, "comfort": 3, "dynamic": 5, "auto": 4, "efficiency": 2}
 USUAL = ["individual", "comfort", "dynamic"]
+STAR, NO_KEY = 50, -1             # KeyEvent.KEY_JOKER1, or no key at all: then every key goes on to Audi
 TRAINS = json.loads((ROOT / "trains.json").read_text())
 
 
@@ -52,9 +55,9 @@ def chosen(text: str) -> list:
     return modes
 
 
-def with_round(train: dict, modes: list) -> dict:
-    """The numbers of a train, with the round for the key class."""
-    return {**train, "ITEMS": ", ".join(str(MODES[m]) for m in modes), "MODELS": ", ".join(str(train[m.upper()]) for m in modes),
+def with_round(train: dict, modes: list, key: int = STAR) -> dict:
+    """The numbers of a train, with the round and the key for the key class."""
+    return {**train, "STAR": key, "ITEMS": ", ".join(str(MODES[m]) for m in modes), "MODELS": ", ".join(str(train[m.upper()]) for m in modes),
             "NAMES": ", ".join(f'"{m.capitalize()}"' for m in modes)}
 
 
@@ -77,7 +80,7 @@ def compile_(name: str, sources: list, numbers: dict, path: list, *options, lett
         sys.exit(done.stdout + done.stderr)
 
 
-def main(jxe: Path, letter: bool, modes: list) -> None:
+def main(jxe: Path, letter: bool, modes: list, star_key: bool = True) -> None:
     java()
     known = cksum(jxe.read_bytes())
     train = next((name for name, t in TRAINS.items() if t["lsd.jxe"] == known), None)
@@ -91,8 +94,9 @@ def main(jxe: Path, letter: bool, modes: list) -> None:
     numbers, old = TRAINS[train], ("-source", "1.3", "-target", "1.2")
     key = [ROOT / f"src/{KEY}.java"]
     compile_("letter", sorted(ROOT.glob("src/stardrive/*.java")), numbers, [CLASSES], *old)
-    for name, its_round, its_letter in (("key", USUAL, False), ("key_letter", USUAL, True), ("key_all", list(MODES), False), ("yours", modes, letter)):
-        compile_(name, key, with_round(numbers, its_round), [OUT / "letter", CLASSES], *old, letter=its_letter)
+    for name, its_round, its_letter, its_key in (("key", USUAL, False, STAR), ("key_letter", USUAL, True, STAR), ("key_all", list(MODES), False, STAR),
+                                                 ("no_key", USUAL, True, NO_KEY), ("yours", modes, letter, STAR if star_key else NO_KEY)):
+        compile_(name, key, with_round(numbers, its_round, its_key), [OUT / "letter", CLASSES], *old, letter=its_letter)
     compile_("bench", [ROOT / "bench/StarBench.java", ROOT / "bench/standins/SystemOutLogChannel.java"], numbers,
              [OUT / "key", OUT / "letter", CLASSES], "-XDignore.symbol.file")
     folders = [OUT / "yours", *([OUT / "letter"] if letter else [])]
@@ -103,12 +107,12 @@ def main(jxe: Path, letter: bool, modes: list) -> None:
         for name, path in made.items():
             jar.writestr(zipfile.ZipInfo(name, (2010, 1, 1, 0, 0, 0)), path.read_bytes())  # the same jar every time
     TRAIN.write_text(train + "\n")
-    print(f"made {JAR}: {', '.join(modes)}; {'with' if letter else 'without'} the letter ({cksum(JAR.read_bytes())})\nnow run: python3 tests/run.py")
+    print(f"made {JAR}: {', '.join(modes) if star_key else "Audi's own * key"}; {'with' if letter else 'without'} the letter ({cksum(JAR.read_bytes())})\nnow run: python3 tests/run.py")
 
 
 def star(commands: list, ours: bool = True, letter: bool = False, key: str = "key") -> list:
     """The test bench: Audi's own key and Drive Select code. Returns the answers to each command."""
-    path = [*([OUT / ("key_letter" if letter else key)] if ours else []), *([OUT / "letter"] if letter else []), OUT / "bench", CLASSES]
+    path = [*([OUT / ("key_letter" if letter and key == "key" else key)] if ours else []), *([OUT / "letter"] if letter else []), OUT / "bench", CLASSES]
     done = subprocess.run([java()[0], "-Xint", "-noverify", "-cp", os.pathsep.join(map(str, path)), "StarBench"],
                           input="\n".join(commands) + "\n", capture_output=True, text=True, timeout=60)
     if done.returncode:
@@ -119,7 +123,12 @@ def star(commands: list, ours: bool = True, letter: bool = False, key: str = "ke
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--letter", action="store_true", help="also show the mode as a letter in the cluster")
-    ask.add_argument("--modes", type=chosen, default=USUAL, metavar="A,B,...", help=f"out of: {', '.join(MODES)}")
+    ask.add_argument("--no-key", action="store_true", help="only the letter: leave the * key as it is (needs --letter)")
+    ask.add_argument("--modes", type=chosen, metavar="A,B,...", help=f"out of: {', '.join(MODES)}")
     ask.add_argument("jxe", type=Path, metavar="lsd.jxe")
     given = ask.parse_args()
-    main(given.jxe, given.letter, given.modes)
+    if given.no_key and not given.letter:
+        ask.error("--no-key without --letter would do nothing")
+    if given.no_key and given.modes:
+        ask.error("--modes is the round of the * key: leave it out with --no-key")
+    main(given.jxe, given.letter, given.modes or USUAL, not given.no_key)

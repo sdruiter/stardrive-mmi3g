@@ -47,6 +47,19 @@ class LetterTest(unittest.TestCase):
         answers = build.star(READY + ["mode 3", "press", "wait 1500"])
         self.assertIn("CAR setCharismaActiveProfile 1", answers[-1])
 
+    def test_without_our_key_every_key_is_audis(self):
+        """--no-key: the * key and all others do exactly what Audi's own class does, and the car is asked nothing."""
+        keys = READY + ["mode 3"] + [f"press {k}" for k in (13, 14, 29, 34, 43, 48, 49, 50, 53, 54, 58, 60, 61, 62, 63)] + ["wait 1500"]
+        ours = build.star(keys, letter=True, key="no_key")
+        self.assertEqual(ours, build.star(keys, ours=False))
+        self.assertIn("KEY keyPressed 50", [l for part in ours for l in part])
+        self.assertFalse([l for part in ours for l in part if l.startswith("CAR")])
+
+    def test_without_our_key_the_letter_follows_the_car(self):
+        """It starts by itself, and a change from elsewhere, as with another button, shows."""
+        answers = build.star(READY + ["mode 3", "car", "wait 22500", "mode 1", "wait 1300", "mode 6", "wait 1300"], letter=True, key="no_key")
+        self.assertEqual([l.split(" ", 2)[2] for part in answers for l in part if l.startswith("HEAD 1 ")], ["TEL", "C", "D", "E"])
+
     def test_menus_queue_fails_for_a_while(self):
         done = row(READY + ["mode 3", "header", "noqueue", "busy 2500", "queue", "wait 1500"])
         self.assertIn(("1", "C"), done)

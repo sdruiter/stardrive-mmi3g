@@ -23,7 +23,7 @@ import java.util.Vector;
  * Nothing is sent to the car by us: Audi's CharismaProcessor does that, or refuses. Any doubt: do nothing.
  */
 public class VirtualButtonMultiModelImpl implements KeyListener, VirtualButtonMultiModel, TimerListener, Runnable {
-    private static final int STAR = 50;           // KeyEvent.KEY_JOKER1
+    private static final int STAR = @STAR@;           // KeyEvent.KEY_JOKER1
     private static final int MODE = @MODE@;        // the choice in the Drive Select menu
     private static final int ALLOWED = @ALLOWED@;     // 0 = the menu may change the mode now
     private static final int FREE = 0;
