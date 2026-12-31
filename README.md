@@ -41,7 +41,9 @@ For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,
 It follows the car, so it is also right after a change in the menu. It starts about 20 seconds after the menus. This part goes deeper than the key:
 it stands between Audi's menus and the cluster and looks once per second. Three letters became `...` on the one cluster we know, and other clusters may differ.
 
-Both programs only accept files with a known checksum. An `lsd.sh` that another project already changed is refused.
+Both programs only accept files with a known checksum. An `lsd.sh` that an unknown project already changed is refused.
+Projects that use the same [start_script.py](start_script.py) can be on the MMI together, in any order. Each has its own jar, switch and fallback.
+So always give `patch_lsd.py` the `lsd.sh` that is on the MMI **now**.
 The tests run Audi's own key and Drive Select code from your `lsd.jxe` with a simulated car behind it.
 
 ## What has to be on the MMI
@@ -53,7 +55,7 @@ The place is `/mnt/efs-system/lsd`, which the MMI also shows as `/lsd`. It is re
 4. Last, make the switch: a file `star.on` with something in it. Make the storage read-only again and restart the MMI.
 5. Works, menus and all other keys too? Then make `star.ok`. **Without it Audi's own menus come back after two starts.**
 
-To remove it: put the original `lsd.sh` back first, then delete `star.on`, `star.ok`, `star.try1`, `star.try2` and `star.jar`.
+To remove it: `python3 patch_lsd.py --remove lsd.sh` makes an `lsd.sh` without the `*` key, and leaves a sister project alone. Put that one on the MMI first, then delete `star.on`, `star.ok`, `star.try1`, `star.try2` and `star.jar`.
 The two starts help against a bad jar. They do not help against a damaged `lsd.sh`.
 
 ## How it works

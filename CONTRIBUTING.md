@@ -22,4 +22,5 @@ Most useful: reports from a car, and other firmware versions.
 - The MMI's Java is old: `-source 1.3 -target 1.2`. No generics and no newer library classes.
 - Never let an error out of the key code: it would stop the menus. Touch models only on the thread of the menus (`EventQueue.invokeLater`).
 - Shell code runs in an old ksh with few tools: no `sed`, `awk`, `head` or arrays.
+- `start_script.py` is the same file in every sister project. Never change a line of an existing block: scripts that are already in a car would become unknown.
 - Add a test for what you change.
