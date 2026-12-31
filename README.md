@@ -33,13 +33,17 @@ python3 tests/run.py                    # about a minute
 | `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | efficiency: yes (K0942_4). `auto`: computer only |
 | `--letter` | also keeps the mode in the cluster's header row, as one letter | yes, the same code |
 | `--letter --no-key` | only the letter: the `*` key keeps doing what you had set it to | computer only |
+| `--message --no-key` | only a short message when the mode changes, such as "Audi Drive Select Dynamic". The phone icon stays | computer only |
 
 For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,efficiency /path/to/lsd.jxe`
 
 **`--modes`**: a mode your car does not have is skipped. From a mode that is not in your round, the first press gives the first one of your list.
 
-**`--no-key`**: for a car that already has its own Drive Select button, for example on another steering wheel. The letter shows what the MMI knows,
-so it follows such a button if the car tells the MMI about the change. We expect that, but nobody has tried it with such a button yet. Not together with `--modes`.
+**`--no-key`**: for a car that already has its own Drive Select button, for example on another steering wheel. Choose `--letter`, `--message`, or both.
+They show what the MMI knows, so they follow such a button if the car tells the MMI about the change. We expect that, but nobody has tried it with such a button yet. Not together with `--modes`.
+
+**`--message`**: the message that the `*` key gives, but after every change, also one in the menu. The cluster takes it away again after a moment. Nothing shows for the
+mode at start-up, and it can come up to a second late, because it looks twice per second. Only with `--no-key`: our `*` key already shows it.
 
 **`--letter`**: `E` efficiency, `C` comfort, `A` auto, `D` dynamic, `I` individual. It takes the place of the phone icon; during a call the icon comes back.
 It follows the car, so it is also right after a change in the menu. It starts about 20 seconds after the menus. This part goes deeper than the key:
@@ -69,7 +73,7 @@ choice in that menu. Audi's code then asks the car, or refuses.
 - Keys that work on every screen pass through one small class, `VirtualButtonMultiModelImpl`. Our version sits in front of Audi's on the
   `-Xbootclasspath` line and passes on every key, except key code 50 (`KEY_JOKER1`, the `*` key). `lsd.jxe` is not changed.
 - If the MMI says that the mode may not change now, nothing happens. No answer from the car within 3 seconds gives "Not changed".
-- With `--letter`, the classes in [src/stardrive](src/stardrive) are in the jar too. Without it they are not.
+- With `--letter`, the classes in [src/stardrive](src/stardrive) are in the jar too, with `--message` the one in [src/message](src/message). Without the option they are not.
 - The `*` key can no longer be used for what you had set it to in the MMI, unless you build with `--no-key`.
 
 ## Sister project
