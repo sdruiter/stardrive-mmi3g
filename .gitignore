@@ -1,0 +1,10 @@
+/build/
+__pycache__/
+*.pyc
+# Audi's software: never commit
+*.jxe
+*.jar
+*.class
+*.ifs
+*.efs
+lsd*.sh

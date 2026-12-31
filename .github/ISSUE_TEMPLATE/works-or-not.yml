@@ -1,0 +1,18 @@
+name: It works / it does not work
+description: Tell us about your car. Both answers help.
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out your VIN and number plate, and do not attach files from Audi's software.
+  - type: input
+    id: car
+    attributes: {label: Car and year, placeholder: "A6 C7, 2012"}
+    validations: {required: true}
+  - type: input
+    id: train
+    attributes: {label: Firmware train, placeholder: "HN+R_EU_AU_K0942_4"}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: What happened, description: "Which modes does your car have? What did the car do, and what did the cluster show?"}
+    validations: {required: true}

@@ -1,0 +1,14 @@
+{
+  "HN+R_EU_AU_P0612": {
+    "tested": "in a car (Audi S6 C7, 2013, MMI 3G+ 9411), as part of a larger jar",
+    "lsd.jxe": "2582467536 27788173",
+    "lsd.sh": "2848556137 3508",
+    "MODE": 61501, "ALLOWED": 61322, "COMFORT": 61508, "DYNAMIC": 61512, "INDIVIDUAL": 61514
+  },
+  "HN+R_EU_AU_K0942_4": {
+    "tested": "on a computer only, never in a car",
+    "lsd.jxe": "518341705 28149423",
+    "lsd.sh": "3702683410 3682",
+    "MODE": 62140, "ALLOWED": 61322, "COMFORT": 62490, "DYNAMIC": 62491, "INDIVIDUAL": 62492
+  }
+}
