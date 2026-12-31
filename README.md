@@ -8,7 +8,7 @@ the car gets a single request, so you can skip a mode without driving through it
 | Firmware | Status |
 |---|---|
 | `HN+R_EU_AU_P0612` | The key works in one car: Audi S6 C7 (2013), MMI 3G+ 9411. There it is part of a larger jar; the jar from this project itself has only been tested on a computer. |
-| `HN+R_EU_AU_K0942_4` | Tested on a computer only. **Never tried in a car.** |
+| `HN+R_EU_AU_K0942_4` | Works in one car: Audi A6 C7 Avant (photo and report from its owner, December 2026), with the letter and the efficiency mode. The owner added the jar to their own modified MMI, so **the start script from this project has not been tried in a car** on this version. |
 
 Other firmware is refused, until someone [adds it](CONTRIBUTING.md).
 
@@ -27,10 +27,10 @@ python3 tests/run.py                    # about a minute
 ```
 
 ## Options
-| Option | What it does | Tried in a car (P0612) |
+| Option | What it does | Tried in a car |
 |---|---|---|
 | none | round: individual, comfort, dynamic | yes, this code |
-| `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | no, computer only |
+| `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | efficiency: yes (K0942_4). `auto`: computer only |
 | `--letter` | also keeps the mode in the cluster's header row, as one letter | yes, the same code |
 
 For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,efficiency /path/to/lsd.jxe`
