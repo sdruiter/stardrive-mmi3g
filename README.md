@@ -68,5 +68,9 @@ choice in that menu. Audi's code then asks the car, or refuses.
 - With `--letter`, the classes in [src/stardrive](src/stardrive) are in the jar too. Without it they are not.
 - The `*` key can no longer be used for what you had set it to in the MMI.
 
+## Sister project
+[Sonderlack](https://github.com/sdruiter/sonderlack-mmi3g) puts your own car, in colour, in Drive Select and the CAR menu. The two are made to be on the MMI together, in any order.
+Both on one MMI has only been tested on a computer so far.
+
 ## Help
 Tried it? Please [tell us](../../issues/new/choose), also if it did not work. MIT licence.
