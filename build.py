@@ -10,6 +10,7 @@
                                          -> only the letter; the * key does what Audi made it do
     python3 build.py --message --no-key lsd.jxe
                                          -> only a short message when the mode changes; no letter, Audi's own * key
+    python3 build.py --message lsd.jxe   -> our * key, and the same message after a change in the menu
 
 The firmware is recognised by the checksum of lsd.jxe; the numbers per firmware are in trains.json.
 Needs Python 3 and a JDK 8 (newer ones cannot make classes this old): set JAVA8_HOME, or have it in /usr/lib/jvm.
@@ -38,6 +39,8 @@ START_MESSAGE = "try { stardrive.ModeMessage.start(); } catch (Throwable ignored
 # the choice in the Drive Select menu, the same in every known firmware
 MODES = {"individual": 7, "comfort": 3, "dynamic": 5, "auto": 4, "efficiency": 2}
 USUAL = ["individual", "comfort", "dynamic"]
+# With --message and our * key: the key says which mode it showed itself, so the message does not repeat it
+TELL = {"/*ASKED*/": "stardrive.ModeMessage.asked(ITEM[i]);", "/*NO_ANSWER*/": "stardrive.ModeMessage.noAnswer();"}
 STAR, NO_KEY = 50, -1             # KeyEvent.KEY_JOKER1, or no key at all: then every key goes on to Audi
 TRAINS = json.loads((ROOT / "trains.json").read_text())
 
@@ -73,6 +76,8 @@ def compile_(name: str, sources: list, numbers: dict, path: list, *options, star
     copies[0].parent.mkdir(parents=True, exist_ok=True)
     for source, copy in zip(sources, copies):
         text = re.sub(r"@([A-Z]+)@", lambda m: str(numbers[m[1]]), source.read_text())
+        for mark, call in TELL.items() if START_MESSAGE in starts and numbers.get("STAR") == STAR else ():
+            text = text.replace(mark, call)
         copy.write_text(text.replace("/*LETTER*/", starts) if starts else text)
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir()
@@ -100,6 +105,7 @@ def main(jxe: Path, letter: bool, modes: list, star_key: bool = True, message: b
     compile_("message", [ROOT / "src/message/ModeMessage.java"], numbers, [CLASSES], *old)
     yours = (START_LETTER if letter else "") + (START_MESSAGE if message else "")
     for name, its_round, starts, its_key in (("key", USUAL, "", STAR), ("key_letter", USUAL, START_LETTER, STAR), ("key_all", list(MODES), "", STAR),
+                                             ("key_message", USUAL, START_MESSAGE, STAR), ("key_both", USUAL, START_LETTER + START_MESSAGE, STAR),
                                              ("no_key", USUAL, START_LETTER, NO_KEY), ("no_key_message", USUAL, START_MESSAGE, NO_KEY),
                                              ("no_key_both", USUAL, START_LETTER + START_MESSAGE, NO_KEY), ("yours", modes, yours, STAR if star_key else NO_KEY)):
         compile_(name, key, with_round(numbers, its_round, its_key), [OUT / "letter", OUT / "message", CLASSES], *old, starts=starts)
@@ -129,15 +135,13 @@ def star(commands: list, ours: bool = True, letter: bool = False, key: str = "ke
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--letter", action="store_true", help="also show the mode as a letter in the cluster")
-    ask.add_argument("--message", action="store_true", help="show the mode briefly in the cluster when it changes (with --no-key)")
+    ask.add_argument("--message", action="store_true", help="show the mode briefly in the cluster when it changes, also in the menu")
     ask.add_argument("--no-key", action="store_true", help="leave the * key as it is (with --letter, --message or both)")
     ask.add_argument("--modes", type=chosen, metavar="A,B,...", help=f"out of: {', '.join(MODES)}")
     ask.add_argument("jxe", type=Path, metavar="lsd.jxe")
     given = ask.parse_args()
     if given.no_key and not (given.letter or given.message):
         ask.error("--no-key without --letter or --message would do nothing")
-    if given.message and not given.no_key:
-        ask.error("--message is for --no-key: our * key already shows this message itself")
     if given.no_key and given.modes:
         ask.error("--modes is the round of the * key: leave it out with --no-key")
     main(given.jxe, given.letter, given.modes or USUAL, not given.no_key, given.message)

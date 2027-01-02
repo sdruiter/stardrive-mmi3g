@@ -23,7 +23,7 @@ You need Python 3, a JDK 8 (newer ones cannot make classes this old), and `lsd.j
 export JAVA8_HOME=/path/to/jdk8
 python3 build.py /path/to/lsd.jxe       # build/star.jar
 python3 patch_lsd.py /path/to/lsd.sh    # build/lsd.sh
-python3 tests/run.py                    # about a minute
+python3 tests/run.py                    # two to three minutes
 ```
 
 ## Options
@@ -33,6 +33,7 @@ python3 tests/run.py                    # about a minute
 | `--modes comfort,auto,dynamic,efficiency` | your own modes in your own order, two or more of `individual`, `comfort`, `dynamic`, `auto`, `efficiency` | efficiency: yes (K0942_4). `auto`: computer only |
 | `--letter` | also keeps the mode in the cluster's header row, as one letter | yes, the same code |
 | `--letter --no-key` | only the letter: the `*` key keeps doing what you had set it to | computer only |
+| `--message` | the `*` key, and its short message also after a change in the menu | computer only |
 | `--message --no-key` | only a short message when the mode changes, such as "Audi Drive Select Dynamic". The phone icon stays | computer only |
 
 For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,efficiency /path/to/lsd.jxe`
@@ -43,7 +44,7 @@ For example: `python3 build.py --letter --modes individual,comfort,dynamic,auto,
 They show what the MMI knows, so they follow such a button if the car tells the MMI about the change. We expect that, but nobody has tried it with such a button yet. Not together with `--modes`.
 
 **`--message`**: the message that the `*` key gives, but after every change, also one in the menu. The cluster takes it away again after a moment. Nothing shows for the
-mode at start-up, and it can come up to a second late, because it looks twice per second. Only with `--no-key`: our `*` key already shows it.
+mode at start-up, and it can come up to a second late, because it looks twice per second. With our `*` key it stays quiet for the mode that the key has just shown.
 
 **`--letter`**: `E` efficiency, `C` comfort, `A` auto, `D` dynamic, `I` individual. It takes the place of the phone icon; during a call the icon comes back.
 It follows the car, so it is also right after a change in the menu. It starts about 20 seconds after the menus. This part goes deeper than the key:

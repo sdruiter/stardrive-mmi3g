@@ -1,4 +1,4 @@
-"""The short message when the mode changes (build.py --message --no-key). Only simulated."""
+"""The short message when the mode changes (build.py --message), with Audi's own * key and with ours. Only simulated."""
 import sys
 import unittest
 from pathlib import Path
@@ -51,3 +51,45 @@ class MessageTest(unittest.TestCase):
         answers = play(["mode 3", "car", "wait 22500", "mode 1", "wait 1500"], "no_key_both", True)
         self.assertEqual(shown(answers), ["Dynamic"])
         self.assertEqual([l for part in answers for l in part if l.startswith("HEAD 1")], ["HEAD 1 TEL", "HEAD 1 C", "HEAD 1 D"])
+
+
+@unittest.skipUnless(build.ready(), "no jar yet: first run build.py with your own lsd.jxe")
+class WithOurKeyTest(unittest.TestCase):
+    """--message without --no-key: our * key shows its choice itself, so the answer of the car must not show it again."""
+    BEGIN = ["mode 1", "car", STARTED]           # dynamic, so the first press gives individual
+
+    def play(self, commands, letter=False):
+        return play(self.BEGIN + commands, "key_both" if letter else "key_message", letter)
+
+    def test_a_change_in_the_menu_shows(self):
+        self.assertEqual(shown(self.play(["mode 3", SEEN, "mode 2", SEEN])), ["Comfort", "Auto"])
+
+    def test_the_star_key_shows_once(self):
+        for late in (0, 300, 2000):
+            answers = self.play([f"late {late}", "press", "wait 5500"])
+            self.assertEqual([l for part in answers for l in part if l.startswith("CAR")], ["CAR setCharismaActiveProfile 4"])
+            self.assertEqual(shown(answers), ["Individual"], late)
+
+    def test_the_menu_after_the_star_key(self):
+        """Also back to the mode the key had chosen: that one only stays quiet once."""
+        answers = self.play(["press", "wait 2500", "mode 2", SEEN, "mode 4", SEEN])
+        self.assertEqual(shown(answers), ["Individual", "Auto", "Individual"])
+
+    def test_the_menu_while_the_key_waits(self):
+        answers = self.play(["press", "mode 2", "wait 2500"])
+        self.assertEqual(shown(answers), ["Individual", "Auto"])
+        self.assertFalse([l for part in answers for l in part if l.startswith("CAR")])
+
+    def test_another_press_before_the_car_answers(self):
+        """The first answer comes while the second choice is on the screen: it must not replace it."""
+        answers = self.play(["late 2000", "press", "wait 1500", "press", "wait 5500"])
+        self.assertEqual(shown(answers), ["Individual", "Comfort"])
+
+    def test_answer_after_not_changed_still_shows(self):
+        answers = self.play(["late 4500", "press", "wait 6500"])
+        self.assertEqual(shown(answers), ["Individual", "Not changed", "Individual"])
+
+    def test_together_with_the_letter(self):
+        answers = self.play(["wait 1000", "press", "wait 3000", "mode 2", "wait 1500"], letter=True)
+        self.assertEqual(shown(answers), ["Individual", "Auto"])
+        self.assertEqual([l for part in answers for l in part if l.startswith("HEAD 1")], ["HEAD 1 TEL", "HEAD 1 D", "HEAD 1 I", "HEAD 1 A"])

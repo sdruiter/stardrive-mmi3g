@@ -144,7 +144,7 @@ public class VirtualButtonMultiModelImpl implements KeyListener, VirtualButtonMu
         try {
             if (chosen >= 0 && !timer.isRunning()) send();
             if (sent >= 0 && !check.isRunning() && current() != choice(MODE).getValue()) {   // no answer from the car
-                sent = chosen = -1;
+                sent = chosen = -1; /*NO_ANSWER*/
                 show(REFUSED);
             }
         } catch (Throwable ignored) { }           // never disturb the menus
@@ -169,7 +169,7 @@ public class VirtualButtonMultiModelImpl implements KeyListener, VirtualButtonMu
             return;
         }
         sentFrom = shown;
-        sent = i;
+        sent = i; /*ASKED*/
         if (check == null) check = new Timer("starkeycheck", ANSWER, true, this);
         check.restart();
     }
